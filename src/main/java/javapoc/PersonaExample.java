@@ -1,6 +1,9 @@
 package javapoc;
 
+import com.sp.dto.Person;
+
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -12,10 +15,10 @@ public class PersonaExample {
 		// TODO Auto-generated method stub
 		
 		List<Person> people = Arrays.asList(
-			    new Person("Ava", 28, "Seattle"),
-			    new Person("Noah", 17, "Portland"),
-			    new Person("Mia", 35, "Seattle"),
-			    new Person("Liam", 17, "Portland")
+			    new Person("Ava", 28, "Seattle", "Unassigned", 0.0, true, Collections.emptyList()),
+			    new Person("Noah", 17, "Portland", "Unassigned", 0.0, true, Collections.emptyList()),
+			    new Person("Mia", 35, "Seattle", "Unassigned", 0.0, true, Collections.emptyList()),
+			    new Person("Liam", 17, "Portland", "Unassigned", 0.0, true, Collections.emptyList())
 //			    new Person("Jian", 60, "China"),
 //			    new Person("Paka", 45, "India")
 
