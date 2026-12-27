@@ -21,10 +21,13 @@ import java.util.stream.Collectors;
 public class EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final DepartmentRepository departmentRepository;
+    private final AuditService auditService;
 
-    public EmployeeService(EmployeeRepository employeeRepository, DepartmentRepository departmentRepository) {
+    public EmployeeService(EmployeeRepository employeeRepository, DepartmentRepository departmentRepository,
+                           AuditService auditService) {
         this.employeeRepository = employeeRepository;
         this.departmentRepository = departmentRepository;
+        this.auditService = auditService;
     }
 
     public Employee create(EmployeeRequest request) {
@@ -34,7 +37,9 @@ public class EmployeeService {
         }
         Employee employee = toEmployee(employeeId, request);
         try {
-            return employeeRepository.save(employee);
+            Employee saved = employeeRepository.save(employee);
+            auditService.record("Employee", employeeId, "CREATE", describe(saved));
+            return saved;
         } catch (DuplicateKeyException exception) {
             throw new DuplicateEmployeeException(employeeId);
         }
@@ -53,22 +58,55 @@ public class EmployeeService {
         if (request.getEmployeeId() != null && !request.getEmployeeId().trim().equals(employeeId)) {
             throw new IllegalArgumentException("employeeId in request body must match the URL");
         }
-        if (!employeeRepository.existsById(employeeId)) {
-            throw new EmployeeNotFoundException(employeeId);
-        }
+        Employee previous = employeeRepository.findById(employeeId)
+                .orElseThrow(() -> new EmployeeNotFoundException(employeeId));
         Employee employee = toEmployee(employeeId, request);
         try {
-            return employeeRepository.save(employee);
+            Employee saved = employeeRepository.save(employee);
+            auditService.record("Employee", employeeId, "UPDATE", describeChanges(previous, saved));
+            return saved;
         } catch (DuplicateKeyException exception) {
             throw new DuplicateEmployeeException(employeeId);
         }
     }
 
     public void delete(String employeeId) {
-        if (!employeeRepository.existsById(employeeId)) {
-            throw new EmployeeNotFoundException(employeeId);
-        }
+        Employee previous = employeeRepository.findById(employeeId)
+                .orElseThrow(() -> new EmployeeNotFoundException(employeeId));
         employeeRepository.deleteById(employeeId);
+        auditService.record("Employee", employeeId, "DELETE", describe(previous));
+    }
+
+    private static String describe(Employee employee) {
+        return employee.getFirstName() + " " + employee.getLastName()
+                + " | jobTitle=" + employee.getJobTitle()
+                + " | salary=" + employee.getSalary()
+                + " | department=" + (employee.getDepartment() == null ? "none" : employee.getDepartment().getDepartmentId())
+                + " | active=" + employee.isActive();
+    }
+
+    private static String describeChanges(Employee before, Employee after) {
+        StringBuilder changes = new StringBuilder();
+        if (!java.util.Objects.equals(before.getJobTitle(), after.getJobTitle())) {
+            append(changes, "jobTitle " + before.getJobTitle() + " -> " + after.getJobTitle());
+        }
+        if (before.getSalary() != after.getSalary()) {
+            append(changes, "salary " + before.getSalary() + " -> " + after.getSalary());
+        }
+        String beforeDept = before.getDepartment() == null ? null : before.getDepartment().getDepartmentId();
+        String afterDept = after.getDepartment() == null ? null : after.getDepartment().getDepartmentId();
+        if (!java.util.Objects.equals(beforeDept, afterDept)) {
+            append(changes, "department " + beforeDept + " -> " + afterDept);
+        }
+        if (before.isActive() != after.isActive()) {
+            append(changes, "active " + before.isActive() + " -> " + after.isActive());
+        }
+        return changes.length() == 0 ? "no field changes" : changes.toString();
+    }
+
+    private static void append(StringBuilder builder, String change) {
+        if (builder.length() > 0) builder.append("; ");
+        builder.append(change);
     }
 
     private Employee toEmployee(String employeeId, EmployeeRequest request) {

@@ -57,3 +57,27 @@ export const employeeApi = {
 export const departmentApi = {
   list: () => request<Department[]>(DEPARTMENTS_URL),
 };
+
+export type Row = Record<string, unknown>;
+
+export function crudApi<T extends Row = Row>(baseUrl: string) {
+  return {
+    list: () => request<T[]>(baseUrl),
+    get: (id: string) => request<T>(`${baseUrl}/${encodeURIComponent(id)}`),
+    create: (item: Partial<T>) => request<T>(baseUrl, {
+      method: 'POST',
+      body: JSON.stringify(item),
+    }),
+    update: (id: string, item: Partial<T>) => request<T>(`${baseUrl}/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(item),
+    }),
+    remove: (id: string) => request<void>(`${baseUrl}/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+    post: (path: string, body?: unknown) => request<T>(`${baseUrl}/${path}`, {
+      method: 'POST',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+  };
+}
