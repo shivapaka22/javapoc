@@ -5,7 +5,6 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 
 @Document("attendance_records")
 public class AttendanceRecord {
@@ -15,8 +14,8 @@ public class AttendanceRecord {
     private String recordId;
     private String employeeId;
     private LocalDate date;
-    private LocalTime checkIn;
-    private LocalTime checkOut;
+    private String checkIn;
+    private String checkOut;
     private Status status;
     private String notes;
     private Instant createdAt = Instant.now();
@@ -27,10 +26,10 @@ public class AttendanceRecord {
     public void setEmployeeId(String employeeId) { this.employeeId = employeeId; }
     public LocalDate getDate() { return date; }
     public void setDate(LocalDate date) { this.date = date; }
-    public LocalTime getCheckIn() { return checkIn; }
-    public void setCheckIn(LocalTime checkIn) { this.checkIn = checkIn; }
-    public LocalTime getCheckOut() { return checkOut; }
-    public void setCheckOut(LocalTime checkOut) { this.checkOut = checkOut; }
+    public String getCheckIn() { return checkIn; }
+    public void setCheckIn(String checkIn) { this.checkIn = checkIn; }
+    public String getCheckOut() { return checkOut; }
+    public void setCheckOut(String checkOut) { this.checkOut = checkOut; }
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
     public String getNotes() { return notes; }
