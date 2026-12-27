@@ -84,7 +84,6 @@ public class EmployeeRequest {
     public static class DepartmentRequest {
         @NotBlank
         private String departmentId;
-        @NotBlank
         private String name;
         private String managerEmployeeId;
         public String getDepartmentId() { return departmentId; }

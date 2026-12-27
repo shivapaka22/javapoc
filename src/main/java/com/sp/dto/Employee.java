@@ -5,7 +5,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.PersistenceConstructor;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+@Document("employees")
 public class Employee {
+    @Id
     private final String employeeId;
     private final String firstName;
     private final String lastName;
@@ -20,6 +26,7 @@ public class Employee {
     private final List<PayrollRecord> payrollRecords;
     private final LocalDate hireDate;
 
+    @PersistenceConstructor
     public Employee(String employeeId, String firstName, String lastName, LocalDate birthDate,
                     Address address, Department department, String jobTitle,
                     double salary, boolean active, List<Skill> skills,
@@ -34,9 +41,9 @@ public class Employee {
         this.jobTitle = jobTitle;
         this.salary = salary;
         this.active = active;
-        this.skills = Collections.unmodifiableList(new ArrayList<>(skills));
-        this.projects = Collections.unmodifiableList(new ArrayList<>(projects));
-        this.payrollRecords = Collections.unmodifiableList(new ArrayList<>(payrollRecords));
+        this.skills = Collections.unmodifiableList(new ArrayList<>(skills == null ? Collections.<Skill>emptyList() : skills));
+        this.projects = Collections.unmodifiableList(new ArrayList<>(projects == null ? Collections.<Project>emptyList() : projects));
+        this.payrollRecords = Collections.unmodifiableList(new ArrayList<>(payrollRecords == null ? Collections.<PayrollRecord>emptyList() : payrollRecords));
         this.hireDate = hireDate;
     }
 

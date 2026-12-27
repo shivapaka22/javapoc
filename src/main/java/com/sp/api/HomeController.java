@@ -13,6 +13,7 @@ public class HomeController {
                 + "<h1>Company Employee API</h1><p>The backend is running.</p>"
                 + "<a href=\"http://localhost:5173\">Open React UI</a>"
                 + "<a class=\"secondary\" href=\"/api/employees\">View employees API</a>"
+                + "<a class=\"secondary\" href=\"/api/departments\">View departments API</a>"
                 + "<p><small>Start the frontend with <code>npm run dev</code> from the frontend directory.</small></p>"
                 + "</main></body></html>";
     }

@@ -3,12 +3,15 @@ package com.sp.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import org.springframework.data.annotation.PersistenceConstructor;
+
 public class PayrollRecord {
     private final LocalDate periodStart;
     private final LocalDate periodEnd;
     private final BigDecimal grossPay;
     private final BigDecimal deductions;
 
+    @PersistenceConstructor
     public PayrollRecord(LocalDate periodStart, LocalDate periodEnd,
                          BigDecimal grossPay, BigDecimal deductions) {
         this.periodStart = periodStart;

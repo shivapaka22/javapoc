@@ -1,44 +1,48 @@
 package com.sp.service;
 
+import com.sp.api.dto.EmployeeRequest;
 import com.sp.dto.Address;
 import com.sp.dto.Department;
 import com.sp.dto.Employee;
 import com.sp.dto.PayrollRecord;
 import com.sp.dto.Project;
 import com.sp.dto.Skill;
-import com.sp.api.dto.EmployeeRequest;
+import com.sp.document.DepartmentDocument;
+import com.sp.repository.DepartmentRepository;
 import com.sp.repository.EmployeeRepository;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
 public class EmployeeService {
     private final EmployeeRepository employeeRepository;
+    private final DepartmentRepository departmentRepository;
 
-    public EmployeeService(EmployeeRepository employeeRepository) {
+    public EmployeeService(EmployeeRepository employeeRepository, DepartmentRepository departmentRepository) {
         this.employeeRepository = employeeRepository;
+        this.departmentRepository = departmentRepository;
     }
 
     public Employee create(EmployeeRequest request) {
-        if (request.getEmployeeId() == null || request.getEmployeeId().trim().isEmpty()) {
-            throw new IllegalArgumentException("employeeId is required");
-        }
-        String employeeId = request.getEmployeeId().trim();
-        if (employeeRepository.findByEmployeeId(employeeId).isPresent()) {
+        String employeeId = requireEmployeeId(request.getEmployeeId());
+        if (employeeRepository.existsById(employeeId)) {
             throw new DuplicateEmployeeException(employeeId);
         }
         Employee employee = toEmployee(employeeId, request);
-        employeeRepository.insert(employee);
-        return employee;
+        try {
+            return employeeRepository.save(employee);
+        } catch (DuplicateKeyException exception) {
+            throw new DuplicateEmployeeException(employeeId);
+        }
     }
 
     public Employee getById(String employeeId) {
-        Optional<Employee> employee = employeeRepository.findByEmployeeId(employeeId);
-        return employee.orElseThrow(() -> new EmployeeNotFoundException(employeeId));
+        return employeeRepository.findById(employeeId)
+                .orElseThrow(() -> new EmployeeNotFoundException(employeeId));
     }
 
     public List<Employee> getAll() {
@@ -49,17 +53,22 @@ public class EmployeeService {
         if (request.getEmployeeId() != null && !request.getEmployeeId().trim().equals(employeeId)) {
             throw new IllegalArgumentException("employeeId in request body must match the URL");
         }
-        Employee employee = toEmployee(employeeId, request);
-        if (!employeeRepository.update(employee)) {
+        if (!employeeRepository.existsById(employeeId)) {
             throw new EmployeeNotFoundException(employeeId);
         }
-        return employee;
+        Employee employee = toEmployee(employeeId, request);
+        try {
+            return employeeRepository.save(employee);
+        } catch (DuplicateKeyException exception) {
+            throw new DuplicateEmployeeException(employeeId);
+        }
     }
 
     public void delete(String employeeId) {
-        if (!employeeRepository.deleteByEmployeeId(employeeId)) {
+        if (!employeeRepository.existsById(employeeId)) {
             throw new EmployeeNotFoundException(employeeId);
         }
+        employeeRepository.deleteById(employeeId);
     }
 
     private Employee toEmployee(String employeeId, EmployeeRequest request) {
@@ -67,9 +76,7 @@ public class EmployeeService {
         Address address = addressRequest == null ? null : new Address(addressRequest.getStreet(), addressRequest.getCity(),
                 addressRequest.getState(), addressRequest.getPostalCode(), addressRequest.getCountry());
 
-        EmployeeRequest.DepartmentRequest departmentRequest = request.getDepartment();
-        Department department = departmentRequest == null ? null : new Department(departmentRequest.getDepartmentId(),
-                departmentRequest.getName(), departmentRequest.getManagerEmployeeId());
+        Department department = resolveDepartment(request.getDepartment());
 
         List<Skill> skills = safe(request.getSkills()).stream()
                 .map(skill -> new Skill(skill.getName(), skill.getProficiencyLevel()))
@@ -85,6 +92,36 @@ public class EmployeeService {
         return new Employee(employeeId, request.getFirstName(), request.getLastName(), request.getBirthDate(),
                 address, department, request.getJobTitle(), request.getSalary(), request.isActive(),
                 skills, projects, payrollRecords, request.getHireDate());
+    }
+
+    private Department resolveDepartment(EmployeeRequest.DepartmentRequest request) {
+        if (request == null) {
+            return null;
+        }
+        String departmentId = request.getDepartmentId() == null ? "" : request.getDepartmentId().trim();
+        if (departmentId.isEmpty()) {
+            return null;
+        }
+        DepartmentDocument stored = departmentRepository.findById(departmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown department: " + departmentId));
+        String managerEmployeeId = request.getManagerEmployeeId();
+        if (managerEmployeeId == null || managerEmployeeId.trim().isEmpty()) {
+            managerEmployeeId = stored.getManagerEmployeeId();
+        } else {
+            managerEmployeeId = managerEmployeeId.trim();
+        }
+        if (managerEmployeeId != null && !managerEmployeeId.isEmpty()
+                && !employeeRepository.existsById(managerEmployeeId)) {
+            throw new IllegalArgumentException("Unknown manager employee: " + managerEmployeeId);
+        }
+        return new Department(stored.getDepartmentId(), stored.getName(), managerEmployeeId);
+    }
+
+    private static String requireEmployeeId(String employeeId) {
+        if (employeeId == null || employeeId.trim().isEmpty()) {
+            throw new IllegalArgumentException("employeeId is required");
+        }
+        return employeeId.trim();
     }
 
     private static <T> List<T> safe(List<T> values) {

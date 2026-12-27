@@ -1,5 +1,7 @@
 package com.sp.dto;
 
+import org.springframework.data.annotation.PersistenceConstructor;
+
 public class Address {
     private final String street;
     private final String city;
@@ -7,6 +9,7 @@ public class Address {
     private final String postalCode;
     private final String country;
 
+    @PersistenceConstructor
     public Address(String street, String city, String state, String postalCode, String country) {
         this.street = street;
         this.city = city;
