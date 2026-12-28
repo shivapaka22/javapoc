@@ -18,6 +18,13 @@ export interface ColumnConfig {
   render?: (row: Row) => ReactNode;
 }
 
+export interface FilterConfig {
+  key: string;
+  label: string;
+  type?: 'select' | 'date';
+  options?: { value: string; label: string }[];
+}
+
 interface CrudPageProps {
   title: string;
   subtitle?: string;
@@ -29,6 +36,12 @@ interface CrudPageProps {
   employees?: Employee[];
   rowActions?: (row: Row, reload: () => void) => ReactNode;
   toolbar?: ReactNode;
+  filters?: FilterConfig[];
+  sortKey?: string;
+  sortDirection?: 'asc' | 'desc';
+  searchable?: boolean;
+  searchKeys?: string[];
+  searchPlaceholder?: string;
   readOnly?: boolean;
 }
 
@@ -45,9 +58,11 @@ function formatValue(value: unknown): string {
   return String(value);
 }
 
-export function CrudPage({ title, subtitle, endpoint, idKey, columns, fields = [], defaultValues = {}, employees = [], rowActions, toolbar, readOnly = false }: CrudPageProps) {
+export function CrudPage({ title, subtitle, endpoint, idKey, columns, fields = [], defaultValues = {}, employees = [], rowActions, toolbar, filters = [], sortKey, sortDirection = 'asc', searchable = false, searchKeys = [], searchPlaceholder = 'Search…', readOnly = false }: CrudPageProps) {
   const api = crudApi(endpoint);
   const [rows, setRows] = useState<Row[]>([]);
+  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -141,6 +156,32 @@ export function CrudPage({ title, subtitle, endpoint, idKey, columns, fields = [
     }
   }
 
+  function employeeSearchText(row: Row): string {
+    const employeeId = row.employeeId;
+    if (employeeId == null) return '';
+    const employee = employees.find((e) => e.employeeId === employeeId);
+    return employee ? `${employee.firstName} ${employee.lastName} ${employee.employeeId}` : String(employeeId);
+  }
+
+  const query = search.trim().toLowerCase();
+  const visibleRows = rows
+    .filter((row) => filters.every((filter) => !filterValues[filter.key] || String(getPath(row, filter.key) ?? '') === filterValues[filter.key]))
+    .filter((row) => {
+      if (!query) return true;
+      const haystack = (searchKeys.length > 0 ? searchKeys.map((key) => String(getPath(row, key) ?? '')) : [JSON.stringify(row)])
+        .concat(employeeSearchText(row))
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(query);
+    })
+    .sort((a, b) => {
+      if (!sortKey) return 0;
+      const av = getPath(a, sortKey);
+      const bv = getPath(b, sortKey);
+      const cmp = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av ?? '').localeCompare(String(bv ?? ''));
+      return sortDirection === 'desc' ? -cmp : cmp;
+    });
+
   return (
     <div>
       <div className="page-heading"><div><div className="eyebrow">HR MODULE</div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
@@ -150,16 +191,28 @@ export function CrudPage({ title, subtitle, endpoint, idKey, columns, fields = [
       {notice && <div className="alert alert-success"><span>✓</span>{notice}<button onClick={() => setNotice('')}>×</button></div>}
 
       <section className="panel">
-        <div className="panel-header"><div><h2>{title}</h2><p>{rows.length} records</p></div>
+        <div className="panel-header"><div><h2>{title}</h2><p>{visibleRows.length} of {rows.length} records</p></div>
           <button className="text-button" onClick={() => void reload()}>Refresh ↻</button></div>
-        {loading ? <div className="empty-state"><div className="loader" />Loading…</div> : rows.length === 0 ?
+        {(filters.length > 0 || searchable) && <div className="table-filters">
+          {searchable && <input className="filter-search" type="search" placeholder={searchPlaceholder} value={search} onChange={(event) => setSearch(event.target.value)} />}
+          {filters.map((filter) => <label key={filter.key} className="filter-field"><span>{filter.label}</span>
+            {filter.type === 'date' ?
+              <input type="date" value={filterValues[filter.key] || ''} onChange={(event) => setFilterValues((current) => ({ ...current, [filter.key]: event.target.value }))} /> :
+              <select value={filterValues[filter.key] || ''} onChange={(event) => setFilterValues((current) => ({ ...current, [filter.key]: event.target.value }))}>
+                <option value="">All</option>
+                {(filter.options || []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>}
+          </label>)}
+          {Object.values(filterValues).some(Boolean) && <button className="text-button" onClick={() => setFilterValues({})}>Clear filters</button>}
+        </div>}
+        {loading ? <div className="empty-state"><div className="loader" />Loading…</div> : visibleRows.length === 0 ?
           <div className="empty-state"><div className="empty-icon">▦</div><strong>No records yet</strong><span>Add a record to get started.</span></div> :
           <div className="table-wrap"><table className="data-table">
             <thead><tr>{columns.map((column) => <th key={column.key}>{column.label}</th>)}
               {!readOnly && fields.length > 0 && <th className="col-actions">Actions</th>}
               {rowActions && <th className="col-actions">Workflow</th>}
             </tr></thead>
-            <tbody>{rows.map((row, index) => <tr key={String(row[idKey] ?? index)}>
+            <tbody>{visibleRows.map((row, index) => <tr key={String(row[idKey] ?? index)}>
               {columns.map((column) => <td key={column.key}>{column.render ? column.render(row) : formatValue(getPath(row, column.key))}</td>)}
               {!readOnly && fields.length > 0 && <td className="col-actions">
                 <button className="row-action" onClick={() => openEdit(row)}>Edit</button>
